@@ -1,0 +1,1404 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>新楓之谷 週王進度監控系統</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <style>
+    :root {
+      color-scheme: dark;
+    }
+    body {
+      font-family: "Inter", "Noto Sans TC", "Microsoft JhengHei", -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #090d16;
+      color: #e2e8f0;
+      overflow-x: hidden;
+    }
+    /* Custom scrollbar */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0f172a;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #334155;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #475569;
+    }
+    .boss-chip {
+      transition: transform 0.12s ease, background-color 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
+    }
+    .boss-chip:active {
+      transform: scale(0.97);
+    }
+    .card-surface {
+      background: linear-gradient(180deg, rgba(22, 31, 48, 0.95) 0%, rgba(15, 23, 38, 0.98) 100%);
+    }
+    .maple-glow {
+      box-shadow: 0 0 28px -8px rgba(245, 158, 11, 0.25);
+    }
+    .done-glow {
+      box-shadow: 0 0 24px -8px rgba(16, 185, 129, 0.28);
+    }
+    @keyframes fadeSlideUp {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .toast-enter {
+      animation: fadeSlideUp 0.2s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased selection:bg-amber-500/30 selection:text-amber-200">
+
+  <!-- Top Header -->
+  <header class="sticky top-0 z-30 border-b border-slate-800/80 bg-[#090d16]/90 backdrop-blur-md">
+    <div class="mx-auto max-w-7xl px-4 py-3 sm:px-6">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <!-- Brand -->
+        <div class="flex items-center gap-3 min-w-0">
+          <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-amber-500 to-orange-600 text-slate-950 shadow-lg shadow-amber-500/20">
+            <i data-lucide="swords" class="h-5 w-5"></i>
+          </div>
+          <div class="min-w-0">
+            <h1 class="truncate text-base font-bold tracking-tight text-white sm:text-lg">新楓之谷 週王進度監控</h1>
+            <p class="truncate text-xs text-slate-400">每週四 00:00 自動重置通關紀錄</p>
+          </div>
+        </div>
+
+        <!-- Header Actions -->
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="btnAddChar" type="button" class="inline-flex items-center gap-1.5 rounded-lg border border-amber-500/40 bg-amber-500/15 px-3 py-1.5 text-xs font-semibold text-amber-300 transition hover:bg-amber-500/25">
+            <i data-lucide="user-plus" class="h-3.5 w-3.5"></i>
+            <span>新增角色</span>
+          </button>
+          <button id="btnHistory" type="button" class="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800/80 px-3 py-1.5 text-xs font-medium text-slate-200 transition hover:border-slate-600 hover:bg-slate-800">
+            <i data-lucide="history" class="h-3.5 w-3.5 text-sky-400"></i>
+            <span class="hidden sm:inline">歷史紀錄</span>
+          </button>
+          <button id="btnBackup" type="button" class="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800/80 px-3 py-1.5 text-xs font-medium text-slate-200 transition hover:border-slate-600 hover:bg-slate-800">
+            <i data-lucide="database" class="h-3.5 w-3.5 text-violet-400"></i>
+            <span class="hidden sm:inline">備份 / 還原</span>
+          </button>
+          <button id="btnManualReset" type="button" class="inline-flex items-center gap-1.5 rounded-lg border border-rose-500/35 bg-rose-500/10 px-3 py-1.5 text-xs font-medium text-rose-300 transition hover:bg-rose-500/20">
+            <i data-lucide="rotate-ccw" class="h-3.5 w-3.5"></i>
+            <span>重置本週</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="mx-auto max-w-7xl px-4 py-5 sm:px-6 space-y-5">
+    <!-- Top KPI Strip -->
+    <section class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <!-- Overall Boss Progress -->
+      <div class="card-surface maple-glow rounded-2xl border border-slate-800 p-4">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-medium text-slate-400">本週總通關進度</span>
+          <span id="kpiPercentBadge" class="rounded-full bg-amber-500/15 px-2 py-0.5 text-xs font-bold text-amber-300">0%</span>
+        </div>
+        <div class="mt-2 flex items-baseline gap-2">
+          <span id="kpiBossCleared" class="text-2xl font-extrabold text-white">0</span>
+          <span id="kpiBossTotal" class="text-sm text-slate-400">/ 175 場</span>
+        </div>
+        <div class="mt-3 h-2 w-full overflow-hidden rounded-full bg-slate-800">
+          <div id="kpiBossBar" class="h-full rounded-full bg-gradient-to-r from-amber-500 to-emerald-400 transition-all duration-300" style="width: 0%"></div>
+        </div>
+      </div>
+
+      <!-- Characters Completed -->
+      <div class="card-surface rounded-2xl border border-slate-800 p-4">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-medium text-slate-400">已畢業角色</span>
+          <i data-lucide="users" class="h-4 w-4 text-emerald-400"></i>
+        </div>
+        <div class="mt-2 flex items-baseline gap-2">
+          <span id="kpiCharDone" class="text-2xl font-extrabold text-emerald-400">0</span>
+          <span id="kpiCharTotal" class="text-sm text-slate-400">/ 19 隻</span>
+        </div>
+        <p id="kpiCharRemainText" class="mt-2 text-xs text-slate-400">尚有 19 隻角色未完成</p>
+      </div>
+
+      <!-- Remaining by Difficulty -->
+      <div class="card-surface rounded-2xl border border-slate-800 p-4">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-medium text-slate-400">剩餘未打場次</span>
+          <i data-lucide="flame" class="h-4 w-4 text-rose-400"></i>
+        </div>
+        <div class="mt-2.5 grid grid-cols-3 gap-2 text-center">
+          <div class="rounded-xl border border-rose-500/25 bg-rose-500/10 py-1.5">
+            <div class="text-[11px] font-medium text-rose-300">極限</div>
+            <div id="kpiRemainExtreme" class="text-base font-bold text-rose-200">0</div>
+          </div>
+          <div class="rounded-xl border border-violet-500/25 bg-violet-500/10 py-1.5">
+            <div class="text-[11px] font-medium text-violet-300">困難</div>
+            <div id="kpiRemainHard" class="text-base font-bold text-violet-200">0</div>
+          </div>
+          <div class="rounded-xl border border-sky-500/25 bg-sky-500/10 py-1.5">
+            <div class="text-[11px] font-medium text-sky-300">普通</div>
+            <div id="kpiRemainNormal" class="text-base font-bold text-sky-200">0</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Thursday 00:00 Countdown -->
+      <div class="card-surface rounded-2xl border border-slate-800 p-4">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-medium text-slate-400">距離週四 00:00 重置</span>
+          <i data-lucide="clock" class="h-4 w-4 text-amber-400"></i>
+        </div>
+        <div id="countdownTimer" class="mt-2 font-mono text-xl font-bold tracking-tight text-amber-300">--天 --:--:--</div>
+        <p id="nextResetLabel" class="mt-1.5 text-xs text-slate-400">下次重置：計算中...</p>
+      </div>
+    </section>
+
+    <!-- Toolbar: View Switch, Search, Filters -->
+    <section class="card-surface rounded-2xl border border-slate-800 p-3.5 sm:p-4 space-y-3">
+      <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <!-- View Mode Tabs -->
+        <div class="inline-flex rounded-xl border border-slate-800 bg-slate-900/90 p-1 self-start">
+          <button id="tabViewChar" type="button" class="inline-flex items-center gap-1.5 rounded-lg bg-amber-500 px-3 py-1.5 text-xs font-bold text-slate-950 transition">
+            <i data-lucide="layout-grid" class="h-3.5 w-3.5"></i>
+            <span>角色清單</span>
+          </button>
+          <button id="tabViewBoss" type="button" class="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold text-slate-400 transition hover:text-white">
+            <i data-lucide="skull" class="h-3.5 w-3.5"></i>
+            <span>依 Boss 總覽</span>
+          </button>
+        </div>
+
+        <!-- Search Input -->
+        <div class="relative flex-1 max-w-md">
+          <i data-lucide="search" class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"></i>
+          <input id="searchInput" type="text" placeholder="搜尋角色名稱或 Boss（如：愛區、茉、咖凌、極限）..." class="w-full rounded-xl border border-slate-700/80 bg-slate-900/90 py-2 pl-9 pr-9 text-sm text-slate-100 placeholder-slate-500 outline-none transition focus:border-amber-500/70 focus:ring-2 focus:ring-amber-500/20" />
+          <button id="btnClearSearch" type="button" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md p-1 text-slate-400 hover:bg-slate-800 hover:text-white" aria-label="清除搜尋">
+            <i data-lucide="x" class="h-3.5 w-3.5"></i>
+          </button>
+        </div>
+
+        <!-- Hide Cleared Bosses Toggle -->
+        <label class="inline-flex cursor-pointer items-center gap-2 select-none self-start lg:self-auto">
+          <input id="toggleHideCleared" type="checkbox" class="peer sr-only" />
+          <div class="relative h-5 w-9 rounded-full bg-slate-700 transition peer-checked:bg-emerald-500 after:absolute after:left-0.5 after:top-0.5 after:h-4 after:w-4 after:rounded-full after:bg-white after:transition-all peer-checked:after:translate-x-4"></div>
+          <span class="text-xs font-medium text-slate-300">隱藏已打完的王</span>
+        </label>
+      </div>
+
+      <!-- Filter Pills Row -->
+      <div class="flex flex-wrap items-center justify-between gap-2 border-t border-slate-800/80 pt-3">
+        <!-- Status Filter -->
+        <div id="statusFilterGroup" class="flex flex-wrap items-center gap-1.5">
+          <button data-status="all" type="button" class="status-btn rounded-lg border border-amber-500/50 bg-amber-500/20 px-2.5 py-1 text-xs font-semibold text-amber-200 transition">全部角色</button>
+          <button data-status="incomplete" type="button" class="status-btn rounded-lg border border-slate-700 bg-slate-800/70 px-2.5 py-1 text-xs font-medium text-slate-300 transition hover:border-slate-600">尚有未打</button>
+          <button data-status="completed" type="button" class="status-btn rounded-lg border border-slate-700 bg-slate-800/70 px-2.5 py-1 text-xs font-medium text-slate-300 transition hover:border-slate-600">本週已畢業</button>
+        </div>
+
+        <!-- Difficulty Filter -->
+        <div id="diffFilterGroup" class="flex flex-wrap items-center gap-1.5">
+          <button data-diff="all" type="button" class="diff-btn rounded-lg border border-slate-500 bg-slate-700 px-2.5 py-1 text-xs font-semibold text-white transition">全部難度</button>
+          <button data-diff="極限" type="button" class="diff-btn rounded-lg border border-rose-500/30 bg-rose-500/10 px-2.5 py-1 text-xs font-medium text-rose-300 transition hover:bg-rose-500/20">極限</button>
+          <button data-diff="困難" type="button" class="diff-btn rounded-lg border border-violet-500/30 bg-violet-500/10 px-2.5 py-1 text-xs font-medium text-violet-300 transition hover:bg-violet-500/20">困難</button>
+          <button data-diff="普通" type="button" class="diff-btn rounded-lg border border-sky-500/30 bg-sky-500/10 px-2.5 py-1 text-xs font-medium text-sky-300 transition hover:bg-sky-500/20">普通</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Main Content Grid -->
+    <section id="contentArea" class="min-h-[320px]"></section>
+  </main>
+
+  <!-- Edit / Add Character Modal -->
+  <div id="charModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
+    <div class="w-full max-w-lg rounded-2xl border border-slate-700 bg-[#111827] shadow-2xl">
+      <div class="flex items-center justify-between border-b border-slate-800 px-5 py-4">
+        <h2 id="charModalTitle" class="text-base font-bold text-white">編輯角色與週王</h2>
+        <button id="closeCharModal" type="button" class="rounded-lg p-1 text-slate-400 hover:bg-slate-800 hover:text-white">
+          <i data-lucide="x" class="h-5 w-5"></i>
+        </button>
+      </div>
+      <div class="p-5 space-y-4 max-h-[75vh] overflow-y-auto">
+        <div>
+          <label for="inputCharName" class="block text-xs font-semibold text-slate-300 mb-1.5">角色名稱</label>
+          <input id="inputCharName" type="text" placeholder="輸入角色名稱..." class="w-full rounded-xl border border-slate-700 bg-slate-900 px-3.5 py-2 text-sm text-white outline-none focus:border-amber-500" />
+        </div>
+
+        <div>
+          <label for="inputBossText" class="block text-xs font-semibold text-slate-300 mb-1">每週 Boss 清單（以空格或換行分隔，可重複輸入多場）</label>
+          <p class="text-[11px] text-slate-400 mb-2">系統會自動依前綴「極限 / 困難 / 普通」套用顏色標籤</p>
+          <textarea id="inputBossText" rows="6" placeholder="例如：極限史烏 極限賽蓮 困難咖凌 困難咖凌 普通尤比太" class="w-full rounded-xl border border-slate-700 bg-slate-900 p-3 text-sm leading-relaxed text-slate-100 outline-none focus:border-amber-500"></textarea>
+        </div>
+
+        <!-- Quick Add Boss Helper -->
+        <div>
+          <span class="block text-[11px] font-medium text-slate-400 mb-1.5">快速點選加入常用 Boss：</span>
+          <div id="quickBossButtons" class="flex flex-wrap gap-1.5"></div>
+        </div>
+      </div>
+      <div class="flex items-center justify-between border-t border-slate-800 px-5 py-3.5">
+        <button id="btnDeleteChar" type="button" class="hidden inline-flex items-center gap-1.5 rounded-lg border border-rose-500/40 bg-rose-500/10 px-3 py-1.5 text-xs font-semibold text-rose-300 hover:bg-rose-500/20">
+          <i data-lucide="trash-2" class="h-3.5 w-3.5"></i>
+          <span>刪除此角色</span>
+        </button>
+        <div class="ml-auto flex items-center gap-2">
+          <button id="cancelCharModal" type="button" class="rounded-lg border border-slate-700 bg-slate-800 px-4 py-1.5 text-xs font-medium text-slate-300 hover:bg-slate-700">取消</button>
+          <button id="saveCharModal" type="button" class="rounded-lg bg-amber-500 px-4 py-1.5 text-xs font-bold text-slate-950 hover:bg-amber-400">儲存變更</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Confirm Reset Modal -->
+  <div id="resetModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
+    <div class="w-full max-w-md rounded-2xl border border-slate-700 bg-[#111827] p-5 shadow-2xl">
+      <div class="flex items-center gap-3">
+        <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-rose-500/15 text-rose-400">
+          <i data-lucide="alert-triangle" class="h-5 w-5"></i>
+        </div>
+        <div>
+          <h3 class="text-base font-bold text-white">確認重置本週通關紀錄？</h3>
+          <p class="mt-0.5 text-xs text-slate-400">所有角色的 Boss 打勾狀態將清空，本週進度會自動存進歷史紀錄。</p>
+        </div>
+      </div>
+      <div class="mt-5 flex justify-end gap-2">
+        <button id="cancelResetModal" type="button" class="rounded-lg border border-slate-700 bg-slate-800 px-4 py-2 text-xs font-medium text-slate-300 hover:bg-slate-700">取消</button>
+        <button id="confirmResetBtn" type="button" class="rounded-lg bg-rose-600 px-4 py-2 text-xs font-bold text-white hover:bg-rose-500">確認重置</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- History Modal -->
+  <div id="historyModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
+    <div class="w-full max-w-lg rounded-2xl border border-slate-700 bg-[#111827] shadow-2xl">
+      <div class="flex items-center justify-between border-b border-slate-800 px-5 py-4">
+        <div class="flex items-center gap-2">
+          <i data-lucide="history" class="h-4 w-4 text-sky-400"></i>
+          <h2 class="text-base font-bold text-white">每週歷史通關紀錄</h2>
+        </div>
+        <button id="closeHistoryModal" type="button" class="rounded-lg p-1 text-slate-400 hover:bg-slate-800 hover:text-white">
+          <i data-lucide="x" class="h-5 w-5"></i>
+        </button>
+      </div>
+      <div id="historyList" class="p-5 max-h-[65vh] overflow-y-auto space-y-2.5"></div>
+      <div class="flex justify-end border-t border-slate-800 px-5 py-3">
+        <button id="okHistoryModal" type="button" class="rounded-lg bg-slate-800 px-4 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-700">關閉</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Backup / Restore Modal -->
+  <div id="backupModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
+    <div class="w-full max-w-lg rounded-2xl border border-slate-700 bg-[#111827] shadow-2xl">
+      <div class="flex items-center justify-between border-b border-slate-800 px-5 py-4">
+        <div class="flex items-center gap-2">
+          <i data-lucide="database" class="h-4 w-4 text-violet-400"></i>
+          <h2 class="text-base font-bold text-white">資料備份與還原</h2>
+        </div>
+        <button id="closeBackupModal" type="button" class="rounded-lg p-1 text-slate-400 hover:bg-slate-800 hover:text-white">
+          <i data-lucide="x" class="h-5 w-5"></i>
+        </button>
+      </div>
+      <div class="p-5 space-y-4">
+        <p class="text-xs leading-relaxed text-slate-400">所有進度都會自動儲存在目前瀏覽器中。若要跨裝置同步或保留備份，可複製下方 JSON 資料或貼上舊備份還原。</p>
+        <textarea id="backupJsonArea" rows="6" class="w-full rounded-xl border border-slate-700 bg-slate-900 p-3 font-mono text-xs text-slate-200 outline-none focus:border-violet-500"></textarea>
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="btnCopyBackup" type="button" class="inline-flex items-center gap-1.5 rounded-lg bg-violet-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-violet-500">
+            <i data-lucide="copy" class="h-3.5 w-3.5"></i>
+            <span>複製備份代碼</span>
+          </button>
+          <button id="btnImportBackup" type="button" class="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/15 px-3.5 py-2 text-xs font-semibold text-emerald-300 hover:bg-emerald-500/25">
+            <i data-lucide="upload" class="h-3.5 w-3.5"></i>
+            <span>匯入覆蓋資料</span>
+          </button>
+          <button id="btnRestoreDefaults" type="button" class="ml-auto inline-flex items-center gap-1.5 rounded-lg border border-rose-500/35 bg-rose-500/10 px-3 py-2 text-xs font-medium text-rose-300 hover:bg-rose-500/20">
+            <i data-lucide="refresh-cw" class="h-3.5 w-3.5"></i>
+            <span>還原預設19隻名單</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toastContainer" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const STORAGE_KEY = 'ms_weekly_boss_tracker_v1';
+
+      // Default 19 characters exactly as provided by user (preserving duplicate entries accurately)
+      const DEFAULT_ROSTER_RAW = [
+        {
+          name: '哈奇奇兒',
+          bosses: [
+            '極限史烏', '極限賽蓮', '極限卡洛斯', '極限敵對者', '困難咖凌', '困難咖凌',
+            '困難凶星', '困難貝蘿娜', '困難林波', '困難人馬', '困難人馬', '普通尤比太'
+          ]
+        },
+        {
+          name: '祈哥',
+          bosses: [
+            '極限敵對者', '極限敵對者', '極限咖凌', '困難貝蘿娜', '困難尤比太'
+          ]
+        },
+        {
+          name: '老K',
+          bosses: [
+            '極限敵對者', '極限敵對者', '極限咖凌', '困難貝蘿娜', '困難尤比太'
+          ]
+        },
+        {
+          name: '老K標賊',
+          bosses: [
+            '極限史烏', '困難賽蓮', '極限賽蓮', '困難卡洛斯', '極限卡洛斯', '困難敵對者',
+            '困難咖凌', '困難凶星', '困難貝蘿娜', '困難林波', '普通人馬', '普通瑪莉'
+          ]
+        },
+        {
+          name: '宇哥',
+          bosses: [
+            '極限賽蓮', '極限卡洛斯', '極限敵對者', '極限敵對者', '困難咖凌', '極限咖凌',
+            '困難凶星', '困難貝蘿娜', '困難林波', '困難人馬', '困難人馬', '困難尤比太'
+          ]
+        },
+        {
+          name: '蜜蜂',
+          bosses: [
+            '極限賽蓮', '極限卡洛斯', '極限敵對者', '困難咖凌', '困難咖凌', '困難凶星',
+            '困難貝蘿娜', '困難林波', '困難人馬', '困難人馬', '困難尤比太'
+          ]
+        },
+        {
+          name: '菇菇',
+          bosses: [
+            '極限賽蓮', '極限卡洛斯', '極限敵對者', '困難咖凌', '困難咖凌', '困難凶星',
+            '困難貝蘿娜', '困難林波', '困難人馬', '困難人馬', '困難尤比太'
+          ]
+        },
+        {
+          name: '97uu',
+          bosses: [
+            '極限賽蓮', '困難卡洛斯', '困難敵對者', '困難咖凌', '普通尤比太'
+          ]
+        },
+        {
+          name: '阿甘',
+          bosses: [
+            '極限賽蓮', '困難敵對者', '困難敵對者', '困難人馬'
+          ]
+        },
+        {
+          name: '蛋疼',
+          bosses: [
+            '困難敵對者', '困難敵對者'
+          ]
+        },
+        {
+          name: '修車',
+          bosses: [
+            '極限賽蓮', '困難敵對者', '困難敵對者', '困難咖凌', '困難人馬', '困難人馬'
+          ]
+        },
+        {
+          name: '愛區鏢賊',
+          bosses: [
+            '極限史烏', '極限賽蓮', '極限卡洛斯', '極限敵對者', '困難咖凌', '困難咖凌',
+            '困難凶星', '困難貝蘿娜', '困難林波', '困難人馬', '困難人馬', '普通瑪莉'
+          ]
+        },
+        {
+          name: '愛區陰陽',
+          bosses: [
+            '極限史烏', '困難戴米安', '困難威爾', '困難眼球', '困難真希拉', '困難頓凱爾',
+            '困難賽蓮', '普通卡洛斯', '普通敵對者', '普通咖凌', '普通凶星', '普通瑪莉'
+          ]
+        },
+        {
+          name: '愛區狂豹',
+          bosses: [
+            '極限史烏', '困難戴米安', '困難露希妲', '困難威爾', '困難眼球', '困難真希拉',
+            '困難頓凱爾', '困難賽蓮', '普通卡洛斯', '普通敵對者', '普通咖凌', '普通瑪莉'
+          ]
+        },
+        {
+          name: '愛區蓮',
+          bosses: [
+            '困難史烏', '困難戴米安', '困難露希妲', '困難威爾', '困難眼球', '困難真希拉', '困難頓凱爾'
+          ]
+        },
+        {
+          name: '茉鏢賊',
+          bosses: [
+            '極限賽蓮', '極限卡洛斯', '極限敵對者', '困難咖凌', '困難咖凌', '困難凶星',
+            '困難貝蘿娜', '困難林波', '困難人馬', '困難人馬', '普通尤比太'
+          ]
+        },
+        {
+          name: '茉陰陽',
+          bosses: [
+            '極限史烏', '困難真希拉', '困難眼球', '困難威爾', '困難戴米安', '極限賽蓮',
+            '困難卡洛斯', '困難咖凌', '困難凶星', '困難貝蘿娜', '困難林波', '普通瑪莉'
+          ]
+        },
+        {
+          name: '茉劍豪',
+          bosses: [
+            '極限史烏', '困難真希拉', '困難眼球', '困難威爾', '困難戴米安', '極限賽蓮',
+            '困難卡洛斯', '困難咖凌', '普通凶星', '普通貝蘿娜', '普通林波', '普通瑪莉'
+          ]
+        },
+        {
+          name: '茉冰雷',
+          bosses: [
+            '極限史烏', '困難真希拉', '困難眼球', '困難威爾', '困難戴米安', '極限賽蓮',
+            '困難卡洛斯', '困難咖凌', '普通凶星', '普通貝蘿娜', '普通林波', '普通瑪莉'
+          ]
+        }
+      ];
+
+      const QUICK_BOSS_SUGGESTIONS = [
+        '極限史烏', '極限賽蓮', '極限卡洛斯', '極限敵對者', '極限咖凌',
+        '困難咖凌', '困難凶星', '困難貝蘿娜', '困難林波', '困難人馬', '困難尤比太',
+        '困難敵對者', '困難卡洛斯', '困難賽蓮', '困難戴米安', '困難露希妲', '困難威爾',
+        '困難眼球', '困難真希拉', '困難頓凱爾', '困難史烏',
+        '普通尤比太', '普通瑪莉', '普通人馬', '普通卡洛斯', '普通敵對者', '普通咖凌', '普通凶星', '普通貝蘿娜', '普通林波'
+      ];
+
+      // Helpers for Thursday 00:00 reset cycle (local time, which matches TW UTC+8 for TW players)
+      function getLastThursdayMidnight(now) {
+        const d = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0);
+        const day = d.getDay(); // 0=Sun, 1=Mon, 2=Tue, 3=Wed, 4=Thu, 5=Fri, 6=Sat
+        const diff = (day >= 4) ? (day - 4) : (day + 3);
+        d.setDate(d.getDate() - diff);
+        return d;
+      }
+
+      function getNextThursdayMidnight(now) {
+        const lastThu = getLastThursdayMidnight(now);
+        const nextThu = new Date(lastThu.getTime());
+        nextThu.setDate(nextThu.getDate() + 7);
+        return nextThu;
+      }
+
+      function formatWeekKey(dateObj) {
+        const y = dateObj.getFullYear();
+        const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+        const d = String(dateObj.getDate()).padStart(2, '0');
+        return `${y}-${m}-${d}`;
+      }
+
+      function getDifficulty(bossName) {
+        if (bossName.startsWith('極限')) return '極限';
+        if (bossName.startsWith('困難')) return '困難';
+        if (bossName.startsWith('普通')) return '普通';
+        return '其他';
+      }
+
+      function buildInitialCharacters() {
+        return DEFAULT_ROSTER_RAW.map((charObj, cIdx) => ({
+          id: `char_${cIdx + 1}`,
+          name: charObj.name,
+          bosses: charObj.bosses.map((bName, bIdx) => ({
+            id: `c${cIdx + 1}_b${bIdx + 1}`,
+            name: bName,
+            cleared: false
+          }))
+        }));
+      }
+
+      function loadState() {
+        const currentWeekKey = formatWeekKey(getLastThursdayMidnight(new Date()));
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && Array.isArray(parsed.characters)) {
+              if (!parsed.weekKey) parsed.weekKey = currentWeekKey;
+              if (!Array.isArray(parsed.history)) parsed.history = [];
+              return parsed;
+            }
+          }
+        } catch (e) {
+          // Fallback to in-memory state if localStorage is blocked
+        }
+        return {
+          weekKey: currentWeekKey,
+          characters: buildInitialCharacters(),
+          history: []
+        };
+      }
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+        } catch (e) {
+          // Ignore storage quota or sandbox restriction errors
+        }
+      }
+
+      // Application State
+      let appState = loadState();
+      let uiState = {
+        viewMode: 'char', // 'char' | 'boss'
+        search: '',
+        statusFilter: 'all', // 'all' | 'incomplete' | 'completed'
+        diffFilter: 'all', // 'all' | '極限' | '困難' | '普通'
+        hideCleared: false,
+        editingCharId: null
+      };
+
+      let countdownInterval = null;
+
+      // Toast Notification
+      function showToast(message, type = 'info') {
+        const container = document.getElementById('toastContainer');
+        if (!container) return;
+        const el = document.createElement('div');
+        const colors = {
+          info: 'border-amber-500/40 bg-slate-900/95 text-amber-200',
+          success: 'border-emerald-500/40 bg-slate-900/95 text-emerald-200',
+          warn: 'border-rose-500/40 bg-slate-900/95 text-rose-200'
+        };
+        el.className = `toast-enter pointer-events-auto flex items-center gap-2 rounded-xl border px-4 py-2.5 text-xs font-semibold shadow-xl ${colors[type] || colors.info}`;
+        el.textContent = message;
+        container.appendChild(el);
+        setTimeout(() => {
+          el.style.opacity = '0';
+          el.style.transform = 'translateY(6px)';
+          el.style.transition = 'all 0.2s ease';
+          setTimeout(() => el.remove(), 220);
+        }, 2800);
+      }
+
+      // Compute summary statistics
+      function computeStats() {
+        let totalBosses = 0;
+        let clearedBosses = 0;
+        let doneChars = 0;
+        const remainByDiff = { '極限': 0, '困難': 0, '普通': 0 };
+
+        appState.characters.forEach((ch) => {
+          const total = ch.bosses.length;
+          const cleared = ch.bosses.filter((b) => b.cleared).length;
+          totalBosses += total;
+          clearedBosses += cleared;
+          if (total > 0 && cleared === total) doneChars += 1;
+          ch.bosses.forEach((b) => {
+            if (!b.cleared) {
+              const d = getDifficulty(b.name);
+              if (remainByDiff[d] !== undefined) remainByDiff[d] += 1;
+            }
+          });
+        });
+
+        const pct = totalBosses > 0 ? Math.round((clearedBosses / totalBosses) * 100) : 0;
+        return {
+          totalBosses,
+          clearedBosses,
+          totalChars: appState.characters.length,
+          doneChars,
+          pct,
+          remainByDiff
+        };
+      }
+
+      // Archive current week and reset all cleared flags
+      function performWeeklyReset(reasonLabel, newWeekKey) {
+        const stats = computeStats();
+        appState.history.unshift({
+          weekKey: appState.weekKey,
+          resetAt: new Date().toLocaleString('zh-TW', { hour12: false }),
+          reason: reasonLabel,
+          clearedBosses: stats.clearedBosses,
+          totalBosses: stats.totalBosses,
+          doneChars: stats.doneChars,
+          totalChars: stats.totalChars,
+          pct: stats.pct
+        });
+        if (appState.history.length > 24) {
+          appState.history = appState.history.slice(0, 24);
+        }
+        appState.characters.forEach((ch) => {
+          ch.bosses.forEach((b) => {
+            b.cleared = false;
+          });
+        });
+        appState.weekKey = newWeekKey;
+        saveState();
+        renderAll();
+      }
+
+      function checkAutoReset() {
+        const now = new Date();
+        const currentWeekKey = formatWeekKey(getLastThursdayMidnight(now));
+        if (appState.weekKey !== currentWeekKey) {
+          performWeeklyReset('週四 00:00 自動重置', currentWeekKey);
+          showToast(`已跨越週四 00:00，系統已自動重置本週通關紀錄（新週期：${currentWeekKey}）`, 'success');
+        }
+      }
+
+      // Countdown Timer
+      function updateCountdown() {
+        const now = new Date();
+        checkAutoReset();
+        const nextThu = getNextThursdayMidnight(now);
+        const diffMs = Math.max(0, nextThu.getTime() - now.getTime());
+
+        const totalSec = Math.floor(diffMs / 1000);
+        const days = Math.floor(totalSec / 86400);
+        const hours = Math.floor((totalSec % 86400) / 3600);
+        const mins = Math.floor((totalSec % 3600) / 60);
+        const secs = totalSec % 60;
+
+        const pad = (n) => String(n).padStart(2, '0');
+        const timerEl = document.getElementById('countdownTimer');
+        const labelEl = document.getElementById('nextResetLabel');
+
+        if (timerEl) {
+          timerEl.textContent = `${days}天 ${pad(hours)}:${pad(mins)}:${pad(secs)}`;
+        }
+        if (labelEl) {
+          const m = nextThu.getMonth() + 1;
+          const d = nextThu.getDate();
+          labelEl.textContent = `下次重置：${nextThu.getFullYear()}/${pad(m)}/${pad(d)} (四) 00:00`;
+        }
+      }
+
+      // Styling helper for boss difficulty badges
+      function getBossChipStyle(bossName, cleared) {
+        if (cleared) {
+          return {
+            wrap: 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300/80 hover:bg-emerald-500/15',
+            badge: 'bg-emerald-500/20 text-emerald-300',
+            text: 'line-through decoration-emerald-400/70'
+          };
+        }
+        const diff = getDifficulty(bossName);
+        if (diff === '極限') {
+          return {
+            wrap: 'border-rose-500/35 bg-rose-500/10 text-rose-100 hover:border-rose-400/70 hover:bg-rose-500/20',
+            badge: 'bg-rose-500/25 text-rose-200',
+            text: ''
+          };
+        }
+        if (diff === '困難') {
+          return {
+            wrap: 'border-violet-500/35 bg-violet-500/10 text-violet-100 hover:border-violet-400/70 hover:bg-violet-500/20',
+            badge: 'bg-violet-500/25 text-violet-200',
+            text: ''
+          };
+        }
+        if (diff === '普通') {
+          return {
+            wrap: 'border-sky-500/35 bg-sky-500/10 text-sky-100 hover:border-sky-400/70 hover:bg-sky-500/20',
+            badge: 'bg-sky-500/25 text-sky-200',
+            text: ''
+          };
+        }
+        return {
+          wrap: 'border-slate-600/60 bg-slate-800/70 text-slate-200 hover:border-slate-500',
+          badge: 'bg-slate-700 text-slate-300',
+          text: ''
+        };
+      }
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      // Compute duplicate numbering (#1, #2) for bosses with identical names on a character
+      function annotateDuplicates(bosses) {
+        const totals = {};
+        bosses.forEach((b) => {
+          totals[b.name] = (totals[b.name] || 0) + 1;
+        });
+        const seen = {};
+        return bosses.map((b) => {
+          seen[b.name] = (seen[b.name] || 0) + 1;
+          return {
+            ...b,
+            dupTag: totals[b.name] > 1 ? `#${seen[b.name]}` : ''
+          };
+        });
+      }
+
+      function renderKPIs() {
+        const stats = computeStats();
+        document.getElementById('kpiBossCleared').textContent = stats.clearedBosses;
+        document.getElementById('kpiBossTotal').textContent = `/ ${stats.totalBosses} 場`;
+        document.getElementById('kpiPercentBadge').textContent = `${stats.pct}%`;
+        document.getElementById('kpiBossBar').style.width = `${stats.pct}%`;
+
+        document.getElementById('kpiCharDone').textContent = stats.doneChars;
+        document.getElementById('kpiCharTotal').textContent = `/ ${stats.totalChars} 隻`;
+        const remainChars = stats.totalChars - stats.doneChars;
+        document.getElementById('kpiCharRemainText').textContent =
+          remainChars === 0
+            ? '恭喜！本週全角色皆已畢業 🎉'
+            : `尚有 ${remainChars} 隻角色未完成`;
+
+        document.getElementById('kpiRemainExtreme').textContent = stats.remainByDiff['極限'];
+        document.getElementById('kpiRemainHard').textContent = stats.remainByDiff['困難'];
+        document.getElementById('kpiRemainNormal').textContent = stats.remainByDiff['普通'];
+      }
+
+      function renderCharacterView() {
+        const container = document.getElementById('contentArea');
+        const q = uiState.search.trim().toLowerCase();
+
+        const filteredChars = appState.characters
+          .map((ch, idx) => ({ ch, idx }))
+          .filter(({ ch }) => {
+            const total = ch.bosses.length;
+            const cleared = ch.bosses.filter((b) => b.cleared).length;
+            const isDone = total > 0 && cleared === total;
+
+            if (uiState.statusFilter === 'completed' && !isDone) return false;
+            if (uiState.statusFilter === 'incomplete' && isDone) return false;
+
+            const nameMatch = !q || ch.name.toLowerCase().includes(q);
+            const bossMatch = !q || ch.bosses.some((b) => b.name.toLowerCase().includes(q));
+            if (!nameMatch && !bossMatch) return false;
+
+            if (uiState.diffFilter !== 'all') {
+              const hasDiff = ch.bosses.some((b) => getDifficulty(b.name) === uiState.diffFilter);
+              if (!hasDiff) return false;
+            }
+            return true;
+          });
+
+        if (filteredChars.length === 0) {
+          container.innerHTML = `
+            <div class="card-surface flex flex-col items-center justify-center rounded-2xl border border-slate-800 py-16 text-center">
+              <i data-lucide="search-x" class="h-10 w-10 text-slate-500"></i>
+              <p class="mt-3 text-sm font-semibold text-slate-300">找不到符合條件的角色或 Boss</p>
+              <p class="mt-1 text-xs text-slate-500">請調整搜尋關鍵字或篩選條件</p>
+            </div>
+          `;
+          return;
+        }
+
+        const cardsHtml = filteredChars.map(({ ch, idx }) => {
+          const total = ch.bosses.length;
+          const cleared = ch.bosses.filter((b) => b.cleared).length;
+          const pct = total > 0 ? Math.round((cleared / total) * 100) : 0;
+          const isDone = total > 0 && cleared === total;
+
+          const annotated = annotateDuplicates(ch.bosses);
+          const nameMatched = q && ch.name.toLowerCase().includes(q);
+
+          const visibleBosses = annotated.filter((b) => {
+            if (uiState.hideCleared && b.cleared) return false;
+            if (uiState.diffFilter !== 'all' && getDifficulty(b.name) !== uiState.diffFilter) return false;
+            if (q && !nameMatched && !b.name.toLowerCase().includes(q)) return false;
+            return true;
+          });
+
+          const chipsHtml = visibleBosses.length > 0
+            ? visibleBosses.map((b) => {
+                const st = getBossChipStyle(b.name, b.cleared);
+                const iconName = b.cleared ? 'check-circle-2' : 'circle';
+                return `
+                  <button
+                    type="button"
+                    data-action="toggle-boss"
+                    data-char-id="${escapeHtml(ch.id)}"
+                    data-boss-id="${escapeHtml(b.id)}"
+                    class="boss-chip flex items-center justify-between gap-1.5 rounded-xl border px-2.5 py-2 text-left text-xs font-medium ${st.wrap}"
+                  >
+                    <span class="flex items-center gap-1.5 min-w-0">
+                      <i data-lucide="${iconName}" class="h-3.5 w-3.5 shrink-0 ${b.cleared ? 'text-emerald-400' : 'opacity-60'}"></i>
+                      <span class="truncate ${st.text}">${escapeHtml(b.name)}</span>
+                    </span>
+                    ${b.dupTag ? `<span class="shrink-0 rounded px-1.5 py-0.5 text-[10px] font-bold ${st.badge}">${b.dupTag}</span>` : ''}
+                  </button>
+                `;
+              }).join('')
+            : `<div class="col-span-2 rounded-xl border border-dashed border-slate-700/80 py-4 text-center text-xs text-slate-400">
+                 ${isDone && uiState.hideCleared ? '本角色本週週王已全數通關！' : '目前篩選條件下無顯示的 Boss'}
+               </div>`;
+
+          return `
+            <article class="card-surface flex flex-col rounded-2xl border transition ${isDone ? 'border-emerald-500/45 done-glow' : 'border-slate-800 hover:border-slate-700'}">
+              <!-- Card Header -->
+              <div class="flex items-start justify-between gap-2 border-b border-slate-800/80 px-4 py-3.5">
+                <div class="min-w-0">
+                  <div class="flex items-center gap-2">
+                    <span class="inline-flex h-5 min-w-[22px] items-center justify-center rounded-md bg-slate-800 px-1.5 font-mono text-[11px] font-bold text-slate-400">${String(idx + 1).padStart(2, '0')}</span>
+                    <h3 class="truncate text-sm font-bold text-white">${escapeHtml(ch.name)}</h3>
+                    ${isDone ? '<span class="shrink-0 rounded-full bg-emerald-500/20 px-2 py-0.5 text-[10px] font-bold text-emerald-300">已畢業</span>' : ''}
+                  </div>
+                  <div class="mt-2 flex items-center gap-2">
+                    <div class="h-1.5 w-28 overflow-hidden rounded-full bg-slate-800">
+                      <div class="h-full rounded-full transition-all duration-300 ${isDone ? 'bg-emerald-400' : 'bg-amber-500'}" style="width: ${pct}%"></div>
+                    </div>
+                    <span class="text-[11px] font-mono font-semibold ${isDone ? 'text-emerald-400' : 'text-slate-400'}">${cleared}/${total}</span>
+                  </div>
+                </div>
+
+                <!-- Card Action Buttons -->
+                <div class="flex items-center gap-1 shrink-0">
+                  <button
+                    type="button"
+                    data-action="toggle-char-all"
+                    data-char-id="${escapeHtml(ch.id)}"
+                    title="${isDone ? '取消全選' : '一鍵全打完'}"
+                    class="rounded-lg border px-2 py-1 text-[11px] font-semibold transition ${isDone ? 'border-slate-700 bg-slate-800 text-slate-300 hover:bg-slate-700' : 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20'}"
+                  >
+                    ${isDone ? '重勾' : '全完成'}
+                  </button>
+                  <button
+                    type="button"
+                    data-action="edit-char"
+                    data-char-id="${escapeHtml(ch.id)}"
+                    title="編輯角色與週王"
+                    class="rounded-lg border border-slate-700/80 bg-slate-800/70 p-1.5 text-slate-400 transition hover:border-slate-600 hover:text-white"
+                  >
+                    <i data-lucide="pencil" class="h-3.5 w-3.5"></i>
+                  </button>
+                </div>
+              </div>
+
+              <!-- Boss Chips Grid -->
+              <div class="grid grid-cols-2 gap-2 p-3.5">
+                ${chipsHtml}
+              </div>
+            </article>
+          `;
+        }).join('');
+
+        container.innerHTML = `<div class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">${cardsHtml}</div>`;
+      }
+
+      function renderBossView() {
+        const container = document.getElementById('contentArea');
+        const q = uiState.search.trim().toLowerCase();
+
+        // Aggregate all boss slots grouped by boss name
+        const groupMap = new Map();
+        appState.characters.forEach((ch) => {
+          const annotated = annotateDuplicates(ch.bosses);
+          annotated.forEach((b) => {
+            if (!groupMap.has(b.name)) {
+              groupMap.set(b.name, []);
+            }
+            groupMap.get(b.name).push({
+              charId: ch.id,
+              charName: ch.name,
+              bossId: b.id,
+              bossName: b.name,
+              dupTag: b.dupTag,
+              cleared: b.cleared
+            });
+          });
+        });
+
+        // Sort groups: 極限 -> 困難 -> 普通, then by remaining count desc
+        const diffOrder = { '極限': 1, '困難': 2, '普通': 3, '其他': 4 };
+        let groups = Array.from(groupMap.entries()).map(([bossName, entries]) => ({
+          bossName,
+          diff: getDifficulty(bossName),
+          entries,
+          total: entries.length,
+          cleared: entries.filter((e) => e.cleared).length
+        }));
+
+        groups.sort((a, b) => {
+          const dDiff = (diffOrder[a.diff] || 9) - (diffOrder[b.diff] || 9);
+          if (dDiff !== 0) return dDiff;
+          return b.total - a.total;
+        });
+
+        // Apply filters
+        groups = groups.filter((g) => {
+          if (uiState.diffFilter !== 'all' && g.diff !== uiState.diffFilter) return false;
+          const isDone = g.cleared === g.total;
+          if (uiState.statusFilter === 'completed' && !isDone) return false;
+          if (uiState.statusFilter === 'incomplete' && isDone) return false;
+          if (q) {
+            const bossMatch = g.bossName.toLowerCase().includes(q);
+            const charMatch = g.entries.some((e) => e.charName.toLowerCase().includes(q));
+            if (!bossMatch && !charMatch) return false;
+          }
+          return true;
+        });
+
+        if (groups.length === 0) {
+          container.innerHTML = `
+            <div class="card-surface flex flex-col items-center justify-center rounded-2xl border border-slate-800 py-16 text-center">
+              <i data-lucide="search-x" class="h-10 w-10 text-slate-500"></i>
+              <p class="mt-3 text-sm font-semibold text-slate-300">找不到符合條件的 Boss</p>
+            </div>
+          `;
+          return;
+        }
+
+        const html = groups.map((g) => {
+          const isDone = g.cleared === g.total;
+          const pct = g.total > 0 ? Math.round((g.cleared / g.total) * 100) : 0;
+          const diffBadgeClass =
+            g.diff === '極限' ? 'bg-rose-500/20 text-rose-300 border-rose-500/40' :
+            g.diff === '困難' ? 'bg-violet-500/20 text-violet-300 border-violet-500/40' :
+            'bg-sky-500/20 text-sky-300 border-sky-500/40';
+
+          const bossNameMatched = q && g.bossName.toLowerCase().includes(q);
+          const visibleEntries = g.entries.filter((e) => {
+            if (uiState.hideCleared && e.cleared) return false;
+            if (q && !bossNameMatched && !e.charName.toLowerCase().includes(q)) return false;
+            return true;
+          });
+
+          const pills = visibleEntries.length > 0
+            ? visibleEntries.map((e) => `
+                <button
+                  type="button"
+                  data-action="toggle-boss"
+                  data-char-id="${escapeHtml(e.charId)}"
+                  data-boss-id="${escapeHtml(e.bossId)}"
+                  class="boss-chip inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium ${
+                    e.cleared
+                      ? 'border-emerald-500/35 bg-emerald-500/15 text-emerald-300 line-through'
+                      : 'border-slate-700 bg-slate-800/80 text-slate-200 hover:border-amber-500/50 hover:bg-slate-800'
+                  }"
+                >
+                  <i data-lucide="${e.cleared ? 'check-circle-2' : 'circle'}" class="h-3.5 w-3.5 ${e.cleared ? 'text-emerald-400' : 'text-slate-500'}"></i>
+                  <span>${escapeHtml(e.charName)}${e.dupTag ? ` (${e.dupTag})` : ''}</span>
+                </button>
+              `).join('')
+            : `<span class="text-xs text-slate-500">本王已全數通關</span>`;
+
+          return `
+            <article class="card-surface rounded-2xl border p-4 ${isDone ? 'border-emerald-500/40' : 'border-slate-800'}">
+              <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-800/80">
+                <div class="flex items-center gap-2">
+                  <span class="rounded-md border px-2 py-0.5 text-[11px] font-bold ${diffBadgeClass}">${escapeHtml(g.diff)}</span>
+                  <h3 class="text-sm font-bold text-white">${escapeHtml(g.bossName)}</h3>
+                </div>
+                <div class="flex items-center gap-2.5">
+                  <div class="h-1.5 w-24 overflow-hidden rounded-full bg-slate-800">
+                    <div class="h-full rounded-full ${isDone ? 'bg-emerald-400' : 'bg-amber-500'}" style="width: ${pct}%"></div>
+                  </div>
+                  <span class="font-mono text-xs font-semibold ${isDone ? 'text-emerald-400' : 'text-slate-300'}">${g.cleared}/${g.total} 場</span>
+                </div>
+              </div>
+              <div class="mt-3 flex flex-wrap gap-2">
+                ${pills}
+              </div>
+            </article>
+          `;
+        }).join('');
+
+        container.innerHTML = `<div class="space-y-3">${html}</div>`;
+      }
+
+      function renderAll() {
+        renderKPIs();
+        if (uiState.viewMode === 'char') {
+          renderCharacterView();
+        } else {
+          renderBossView();
+        }
+        if (window.lucide && typeof window.lucide.createIcons === 'function') {
+          window.lucide.createIcons();
+        }
+      }
+
+      // Modal Helpers
+      function openModal(id) {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.classList.remove('hidden');
+        el.classList.add('flex');
+      }
+
+      function closeModal(id) {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.classList.add('hidden');
+        el.classList.remove('flex');
+      }
+
+      function openCharEditor(charId) {
+        uiState.editingCharId = charId;
+        const titleEl = document.getElementById('charModalTitle');
+        const nameInput = document.getElementById('inputCharName');
+        const bossText = document.getElementById('inputBossText');
+        const delBtn = document.getElementById('btnDeleteChar');
+
+        if (charId) {
+          const ch = appState.characters.find((c) => c.id === charId);
+          if (!ch) return;
+          titleEl.textContent = `編輯角色：${ch.name}`;
+          nameInput.value = ch.name;
+          bossText.value = ch.bosses.map((b) => b.name).join(' ');
+          delBtn.classList.remove('hidden');
+        } else {
+          titleEl.textContent = '新增角色與週王';
+          nameInput.value = '';
+          bossText.value = '';
+          delBtn.classList.add('hidden');
+        }
+        openModal('charModal');
+        nameInput.focus();
+      }
+
+      function renderQuickBossButtons() {
+        const wrap = document.getElementById('quickBossButtons');
+        if (!wrap) return;
+        wrap.innerHTML = QUICK_BOSS_SUGGESTIONS.map((name) => {
+          const diff = getDifficulty(name);
+          const cls =
+            diff === '極限' ? 'border-rose-500/30 bg-rose-500/10 text-rose-300 hover:bg-rose-500/20' :
+            diff === '困難' ? 'border-violet-500/30 bg-violet-500/10 text-violet-300 hover:bg-violet-500/20' :
+            'border-sky-500/30 bg-sky-500/10 text-sky-300 hover:bg-sky-500/20';
+          return `<button type="button" data-quick-boss="${escapeHtml(name)}" class="rounded-md border px-2 py-0.5 text-[11px] font-medium transition ${cls}">+ ${escapeHtml(name)}</button>`;
+        }).join('');
+      }
+
+      function renderHistoryModal() {
+        const list = document.getElementById('historyList');
+        if (!list) return;
+        if (appState.history.length === 0) {
+          list.innerHTML = `
+            <div class="rounded-xl border border-dashed border-slate-700 py-10 text-center">
+              <p class="text-sm font-medium text-slate-300">尚無歷史週期紀錄</p>
+              <p class="mt-1 text-xs text-slate-500">每次週四 00:00 自動重置或手動重置後，當週成績會自動保存在這裡。</p>
+            </div>
+          `;
+        } else {
+          list.innerHTML = appState.history.map((h) => `
+            <div class="flex items-center justify-between rounded-xl border border-slate-800 bg-slate-900/70 px-4 py-3">
+              <div>
+                <div class="flex items-center gap-2">
+                  <span class="font-mono text-xs font-bold text-amber-300">週期 ${escapeHtml(h.weekKey)}</span>
+                  <span class="rounded bg-slate-800 px-1.5 py-0.5 text-[10px] text-slate-400">${escapeHtml(h.reason)}</span>
+                </div>
+                <p class="mt-1 text-[11px] text-slate-500">紀錄時間：${escapeHtml(h.resetAt)}</p>
+              </div>
+              <div class="text-right">
+                <div class="text-sm font-bold ${h.pct === 100 ? 'text-emerald-400' : 'text-white'}">${h.clearedBosses} / ${h.totalBosses} 場 (${h.pct}%)</div>
+                <div class="text-[11px] text-slate-400">畢業角色：${h.doneChars}/${h.totalChars}</div>
+              </div>
+            </div>
+          `).join('');
+        }
+        openModal('historyModal');
+      }
+
+      function copyTextFallback(text) {
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+          navigator.clipboard.writeText(text).then(() => {
+            showToast('已複製備份代碼到剪貼簿', 'success');
+          }).catch(() => {
+            execCopy(text);
+          });
+        } else {
+          execCopy(text);
+        }
+      }
+
+      function execCopy(text) {
+        const area = document.getElementById('backupJsonArea');
+        if (!area) return;
+        area.value = text;
+        area.select();
+        try {
+          document.execCommand('copy');
+          showToast('已複製備份代碼到剪貼簿', 'success');
+        } catch (e) {
+          showToast('請手動全選並複製文字框內容', 'warn');
+        }
+      }
+
+      // Event Wiring
+      function initEvents() {
+        // Delegated clicks inside main content
+        document.getElementById('contentArea').addEventListener('click', (ev) => {
+          const btn = ev.target.closest('button[data-action]');
+          if (!btn) return;
+          const action = btn.getAttribute('data-action');
+          const charId = btn.getAttribute('data-char-id');
+          const bossId = btn.getAttribute('data-boss-id');
+
+          if (action === 'toggle-boss') {
+            const ch = appState.characters.find((c) => c.id === charId);
+            if (!ch) return;
+            const boss = ch.bosses.find((b) => b.id === bossId);
+            if (!boss) return;
+            boss.cleared = !boss.cleared;
+            saveState();
+            renderAll();
+          } else if (action === 'toggle-char-all') {
+            const ch = appState.characters.find((c) => c.id === charId);
+            if (!ch) return;
+            const allDone = ch.bosses.length > 0 && ch.bosses.every((b) => b.cleared);
+            ch.bosses.forEach((b) => {
+              b.cleared = !allDone;
+            });
+            saveState();
+            renderAll();
+            showToast(allDone ? `已重置「${ch.name}」的本週狀態` : `「${ch.name}」本週週王已全數標記完成！`, 'success');
+          } else if (action === 'edit-char') {
+            openCharEditor(charId);
+          }
+        });
+
+        // View Mode Tabs
+        const tabChar = document.getElementById('tabViewChar');
+        const tabBoss = document.getElementById('tabViewBoss');
+        tabChar.addEventListener('click', () => {
+          uiState.viewMode = 'char';
+          tabChar.className = 'inline-flex items-center gap-1.5 rounded-lg bg-amber-500 px-3 py-1.5 text-xs font-bold text-slate-950 transition';
+          tabBoss.className = 'inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold text-slate-400 transition hover:text-white';
+          renderAll();
+        });
+        tabBoss.addEventListener('click', () => {
+          uiState.viewMode = 'boss';
+          tabBoss.className = 'inline-flex items-center gap-1.5 rounded-lg bg-amber-500 px-3 py-1.5 text-xs font-bold text-slate-950 transition';
+          tabChar.className = 'inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold text-slate-400 transition hover:text-white';
+          renderAll();
+        });
+
+        // Search input
+        const searchInput = document.getElementById('searchInput');
+        const clearSearchBtn = document.getElementById('btnClearSearch');
+        searchInput.addEventListener('input', (e) => {
+          uiState.search = e.target.value;
+          clearSearchBtn.classList.toggle('hidden', !uiState.search);
+          renderAll();
+        });
+        clearSearchBtn.addEventListener('click', () => {
+          uiState.search = '';
+          searchInput.value = '';
+          clearSearchBtn.classList.add('hidden');
+          renderAll();
+          searchInput.focus();
+        });
+
+        // Hide cleared toggle
+        document.getElementById('toggleHideCleared').addEventListener('change', (e) => {
+          uiState.hideCleared = e.target.checked;
+          renderAll();
+        });
+
+        // Status filter buttons
+        document.getElementById('statusFilterGroup').addEventListener('click', (ev) => {
+          const btn = ev.target.closest('button[data-status]');
+          if (!btn) return;
+          uiState.statusFilter = btn.getAttribute('data-status');
+          document.querySelectorAll('#statusFilterGroup .status-btn').forEach((b) => {
+            const active = b.getAttribute('data-status') === uiState.statusFilter;
+            b.className = active
+              ? 'status-btn rounded-lg border border-amber-500/50 bg-amber-500/20 px-2.5 py-1 text-xs font-semibold text-amber-200 transition'
+              : 'status-btn rounded-lg border border-slate-700 bg-slate-800/70 px-2.5 py-1 text-xs font-medium text-slate-300 transition hover:border-slate-600';
+          });
+          renderAll();
+        });
+
+        // Difficulty filter buttons
+        document.getElementById('diffFilterGroup').addEventListener('click', (ev) => {
+          const btn = ev.target.closest('button[data-diff]');
+          if (!btn) return;
+          uiState.diffFilter = btn.getAttribute('data-diff');
+          document.querySelectorAll('#diffFilterGroup .diff-btn').forEach((b) => {
+            const d = b.getAttribute('data-diff');
+            const active = d === uiState.diffFilter;
+            if (d === 'all') {
+              b.className = active
+                ? 'diff-btn rounded-lg border border-slate-400 bg-slate-700 px-2.5 py-1 text-xs font-semibold text-white transition'
+                : 'diff-btn rounded-lg border border-slate-700 bg-slate-800/70 px-2.5 py-1 text-xs font-medium text-slate-300 transition hover:border-slate-600';
+            } else if (d === '極限') {
+              b.className = active
+                ? 'diff-btn rounded-lg border border-rose-400 bg-rose-500/30 px-2.5 py-1 text-xs font-bold text-rose-100 transition'
+                : 'diff-btn rounded-lg border border-rose-500/30 bg-rose-500/10 px-2.5 py-1 text-xs font-medium text-rose-300 transition hover:bg-rose-500/20';
+            } else if (d === '困難') {
+              b.className = active
+                ? 'diff-btn rounded-lg border border-violet-400 bg-violet-500/30 px-2.5 py-1 text-xs font-bold text-violet-100 transition'
+                : 'diff-btn rounded-lg border border-violet-500/30 bg-violet-500/10 px-2.5 py-1 text-xs font-medium text-violet-300 transition hover:bg-violet-500/20';
+            } else {
+              b.className = active
+                ? 'diff-btn rounded-lg border border-sky-400 bg-sky-500/30 px-2.5 py-1 text-xs font-bold text-sky-100 transition'
+                : 'diff-btn rounded-lg border border-sky-500/30 bg-sky-500/10 px-2.5 py-1 text-xs font-medium text-sky-300 transition hover:bg-sky-500/20';
+            }
+          });
+          renderAll();
+        });
+
+        // Header Buttons
+        document.getElementById('btnAddChar').addEventListener('click', () => openCharEditor(null));
+        document.getElementById('btnManualReset').addEventListener('click', () => openModal('resetModal'));
+        document.getElementById('btnHistory').addEventListener('click', renderHistoryModal);
+        document.getElementById('btnBackup').addEventListener('click', () => {
+          document.getElementById('backupJsonArea').value = JSON.stringify(appState, null, 2);
+          openModal('backupModal');
+        });
+
+        // Quick Boss append inside charModal
+        document.getElementById('quickBossButtons').addEventListener('click', (ev) => {
+          const btn = ev.target.closest('button[data-quick-boss]');
+          if (!btn) return;
+          const bossName = btn.getAttribute('data-quick-boss');
+          const area = document.getElementById('inputBossText');
+          const cur = area.value.trim();
+          area.value = cur ? `${cur} ${bossName}` : bossName;
+          area.focus();
+        });
+
+        // Save Character Modal
+        document.getElementById('saveCharModal').addEventListener('click', () => {
+          const name = document.getElementById('inputCharName').value.trim();
+          const rawBosses = document.getElementById('inputBossText').value
+            .split(/[\s,，、]+/)
+            .map((s) => s.trim())
+            .filter(Boolean);
+
+          if (!name) {
+            showToast('請輸入角色名稱', 'warn');
+            return;
+          }
+          if (rawBosses.length === 0) {
+            showToast('請至少輸入一隻 Boss', 'warn');
+            return;
+          }
+
+          if (uiState.editingCharId) {
+            const ch = appState.characters.find((c) => c.id === uiState.editingCharId);
+            if (ch) {
+              // Preserve cleared status for matching boss names in order
+              const prevPool = {};
+              ch.bosses.forEach((b) => {
+                if (!prevPool[b.name]) prevPool[b.name] = [];
+                prevPool[b.name].push(b.cleared);
+              });
+              ch.name = name;
+              ch.bosses = rawBosses.map((bName, i) => {
+                const preserved = prevPool[bName] && prevPool[bName].length > 0 ? prevPool[bName].shift() : false;
+                return {
+                  id: `${ch.id}_b${Date.now()}_${i}`,
+                  name: bName,
+                  cleared: preserved
+                };
+              });
+              showToast(`已更新「${name}」的週王清單`, 'success');
+            }
+          } else {
+            const newId = `char_${Date.now()}`;
+            appState.characters.push({
+              id: newId,
+              name,
+              bosses: rawBosses.map((bName, i) => ({
+                id: `${newId}_b${i}`,
+                name: bName,
+                cleared: false
+              }))
+            });
+            showToast(`已新增角色「${name}」`, 'success');
+          }
+
+          saveState();
+          closeModal('charModal');
+          renderAll();
+        });
+
+        // Delete Character
+        document.getElementById('btnDeleteChar').addEventListener('click', () => {
+          if (!uiState.editingCharId) return;
+          const idx = appState.characters.findIndex((c) => c.id === uiState.editingCharId);
+          if (idx !== -1) {
+            const removed = appState.characters.splice(idx, 1)[0];
+            saveState();
+            closeModal('charModal');
+            renderAll();
+            showToast(`已刪除角色「${removed.name}」`, 'warn');
+          }
+        });
+
+        // Close Modal bindings
+        document.getElementById('closeCharModal').addEventListener('click', () => closeModal('charModal'));
+        document.getElementById('cancelCharModal').addEventListener('click', () => closeModal('charModal'));
+
+        document.getElementById('cancelResetModal').addEventListener('click', () => closeModal('resetModal'));
+        document.getElementById('confirmResetBtn').addEventListener('click', () => {
+          const currentWeekKey = formatWeekKey(getLastThursdayMidnight(new Date()));
+          performWeeklyReset('手動重置', currentWeekKey);
+          closeModal('resetModal');
+          showToast('本週通關紀錄已全部重置！', 'success');
+        });
+
+        document.getElementById('closeHistoryModal').addEventListener('click', () => closeModal('historyModal'));
+        document.getElementById('okHistoryModal').addEventListener('click', () => closeModal('historyModal'));
+
+        document.getElementById('closeBackupModal').addEventListener('click', () => closeModal('backupModal'));
+
+        // Backup buttons
+        document.getElementById('btnCopyBackup').addEventListener('click', () => {
+          copyTextFallback(JSON.stringify(appState, null, 2));
+        });
+
+        document.getElementById('btnImportBackup').addEventListener('click', () => {
+          const raw = document.getElementById('backupJsonArea').value.trim();
+          try {
+            const parsed = JSON.parse(raw);
+            if (!parsed || !Array.isArray(parsed.characters)) {
+              showToast('備份格式不正確，缺少角色清單', 'warn');
+              return;
+            }
+            appState = {
+              weekKey: parsed.weekKey || formatWeekKey(getLastThursdayMidnight(new Date())),
+              characters: parsed.characters,
+              history: Array.isArray(parsed.history) ? parsed.history : []
+            };
+            saveState();
+            closeModal('backupModal');
+            renderAll();
+            showToast('備份資料匯入成功！', 'success');
+          } catch (e) {
+            showToast('JSON 解析失敗，請確認格式是否完整', 'warn');
+          }
+        });
+
+        document.getElementById('btnRestoreDefaults').addEventListener('click', () => {
+          appState = {
+            weekKey: formatWeekKey(getLastThursdayMidnight(new Date())),
+            characters: buildInitialCharacters(),
+            history: appState.history || []
+          };
+          saveState();
+          closeModal('backupModal');
+          renderAll();
+          showToast('已還原為預設 19 隻角色名單', 'info');
+        });
+
+        // Close modals on backdrop click
+        ['charModal', 'resetModal', 'historyModal', 'backupModal'].forEach((mId) => {
+          document.getElementById(mId).addEventListener('click', (ev) => {
+            if (ev.target.id === mId) closeModal(mId);
+          });
+        });
+      }
+
+      // Initialize
+      renderQuickBossButtons();
+      initEvents();
+      checkAutoReset();
+      renderAll();
+      updateCountdown();
+      if (countdownInterval) clearInterval(countdownInterval);
+      countdownInterval = setInterval(updateCountdown, 1000);
+    })();
+  </script>
+</body>
+</html>
